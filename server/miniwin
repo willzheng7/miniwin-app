@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""MiniWin 命令行：让 Claude CLI 往 MiniWin APP（localhost:8091）里记目标、进展和结论。
+
+用法：
+  miniwin new "目标标题"            新建目标，输出目标 id
+  miniwin step <目标id> "要做的事"    用户提出新的跟进要求时，先在目标下加一小步并开始计时，输出这一步的 id
+  miniwin done <一小步id> "一句话结论"  这一步做完：停表、打勾、写上结论和用时
+  miniwin conclude <目标id> "结论"    把结论写到目标的「结论」栏，并标成未读（不勾目标）
+  miniwin list                        列出未完成的目标
+
+目标 id 可以只给前 8 位。目标的完成勾只由用户自己在 APP 里点，这里故意不提供。
+"""
+import json
+import os
+import sys
+import urllib.request
+import uuid
+from datetime import datetime, timezone
+
+BASE = os.environ.get("MINIWIN_URL", "http://127.0.0.1:8091")
+LOCAL_USER_ID = "00000000-0000-4000-8000-000000000001"
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def get_db():
+    with urllib.request.urlopen(BASE + "/api/db", timeout=5) as r:
+        return json.load(r)["db"]
+
+
+def mutate(table, upsert):
+    body = json.dumps({"ops": [{"table": table, "upsert": upsert}]}).encode("utf-8")
+    req = urllib.request.Request(
+        BASE + "/api/mutate", data=body, headers={"Content-Type": "application/json"}
+    )
+    with urllib.request.urlopen(req, timeout=5) as r:
+        return json.load(r)
+
+
+def find(rows, prefix, what):
+    """按 id 或 id 前缀找一行，找不到或不唯一就报错退出。"""
+    hits = [r for r in rows if str(r.get("id", "")).startswith(prefix)]
+    if len(hits) != 1:
+        sys.exit(f"{what} id「{prefix}」匹配到 {len(hits)} 条，需要恰好 1 条")
+    return hits[0]
+
+
+def main(argv):
+    if len(argv) < 2 or argv[1] in ("-h", "--help"):
+        print(__doc__.strip())
+        return
+    cmd, args = argv[1], argv[2:]
+
+    if cmd == "new" and len(args) == 1:
+        tid = str(uuid.uuid4())
+        mutate("tasks", [{
+            "id": tid, "user_id": LOCAL_USER_ID, "title": args[0],
+            "completed": False, "expanded": True, "completed_at": None,
+            "total_time_seconds": 0, "conclusion": None, "conclusion_read": False,
+            "source": "claude",
+            "created_at": now(), "updated_at": now(),
+        }])
+        print(tid)
+
+    elif cmd == "step" and len(args) == 2:
+        task = find(get_db()["tasks"], args[0], "目标")
+        sid = str(uuid.uuid4())
+        mutate("subtasks", [{
+            "id": sid, "task_id": task["id"], "user_id": LOCAL_USER_ID, "title": args[1],
+            "completed": False, "completed_at": None, "conclusion": None,
+            "created_at": now(),
+        }])
+        # 同时开一个计时会话，APP 里这一步的计时器会直接跑起来
+        mutate("task_timer_sessions", [{
+            "id": str(uuid.uuid4()), "task_id": task["id"], "subtask_id": sid,
+            "user_id": LOCAL_USER_ID, "started_at": now(), "paused_at": None,
+            "total_seconds": 0, "is_active": True, "created_at": now(),
+        }])
+        print(sid)
+
+    elif cmd == "done" and len(args) == 2:
+        db = get_db()
+        step = find(db["subtasks"], args[0], "一小步")
+        # 找这一步最新的计时会话，算出总用时并停表
+        sessions = sorted(
+            (s for s in db["task_timer_sessions"] if s.get("subtask_id") == step["id"]),
+            key=lambda s: s.get("created_at", ""),
+        )
+        total = 0
+        if sessions:
+            last = sessions[-1]
+            total = int(last.get("total_seconds") or 0)
+            if last.get("is_active") and not last.get("paused_at") and last.get("started_at"):
+                started = datetime.fromisoformat(last["started_at"].replace("Z", "+00:00"))
+                total += max(0, int((datetime.now(timezone.utc) - started).total_seconds()))
+            mutate("task_timer_sessions", [{
+                "id": last["id"], "is_active": False, "paused_at": now(), "total_seconds": total,
+            }])
+        mutate("subtasks", [{
+            "id": step["id"], "completed": True, "completed_at": now(),
+            "conclusion": args[1], "time_seconds": total,
+        }])
+        print(f"已完成：{step['title']}（用时 {total // 60}分{total % 60}秒）")
+
+    elif cmd == "conclude" and len(args) == 2:
+        task = find(get_db()["tasks"], args[0], "目标")
+        # 每次写结论都重置成未读，用户读完在 APP 里点掉
+        mutate("tasks", [{
+            "id": task["id"], "conclusion": args[1], "conclusion_read": False,
+            "updated_at": now(),
+        }])
+        print("结论已写入：" + task["title"])
+
+    elif cmd == "list" and not args:
+        db = get_db()
+        for t in sorted(db["tasks"], key=lambda r: r.get("created_at", ""), reverse=True):
+            if t.get("completed"):
+                continue
+            subs = [s for s in db["subtasks"] if s.get("task_id") == t["id"]]
+            done = sum(1 for s in subs if s.get("completed"))
+            print(f'{t["id"]}  {t["title"]}  ({done}/{len(subs)})')
+
+    else:
+        sys.exit(__doc__.strip())
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv)
+    except OSError as e:
+        sys.exit(f"连不上 MiniWin 服务（{BASE}）：{e}")

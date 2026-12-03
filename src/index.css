@@ -1,0 +1,182 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Definition of the design system. All colors, gradients, fonts, etc should be defined here. 
+All colors MUST be HSL.
+温暖治愈风格 - Warm & Healing Theme
+*/
+
+@layer base {
+  :root {
+    /* 温暖的奶油白背景 */
+    --background: 35 30% 98%;
+    --foreground: 25 30% 15%;
+
+    /* 柔和的奶油卡片 */
+    --card: 35 40% 99%;
+    --card-foreground: 25 30% 15%;
+
+    --popover: 35 40% 99%;
+    --popover-foreground: 25 30% 15%;
+
+    /* 温暖的珊瑚橙作为主色 */
+    --primary: 16 80% 60%;
+    --primary-foreground: 0 0% 100%;
+
+    /* 柔和的米色次要色 */
+    --secondary: 35 30% 93%;
+    --secondary-foreground: 25 30% 25%;
+
+    --muted: 35 20% 92%;
+    --muted-foreground: 25 15% 50%;
+
+    /* 温暖的蜜桃色强调 */
+    --accent: 25 70% 92%;
+    --accent-foreground: 25 40% 25%;
+
+    --destructive: 0 70% 55%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 30 20% 88%;
+    --input: 30 20% 88%;
+    --ring: 16 80% 60%;
+
+    --radius: 1rem;
+
+    --sidebar-background: 35 25% 96%;
+    --sidebar-foreground: 25 20% 30%;
+    --sidebar-primary: 16 80% 55%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 35 30% 92%;
+    --sidebar-accent-foreground: 25 30% 20%;
+    --sidebar-border: 30 15% 85%;
+    --sidebar-ring: 16 80% 60%;
+
+    /* 自定义游戏化颜色 */
+    --success: 145 60% 45%;
+    --success-foreground: 0 0% 100%;
+    --warning: 38 90% 55%;
+    --warning-foreground: 25 30% 15%;
+  }
+
+  .dark {
+    /* 温暖的深色背景 */
+    --background: 25 20% 10%;
+    --foreground: 35 30% 92%;
+
+    --card: 25 18% 13%;
+    --card-foreground: 35 30% 92%;
+
+    --popover: 25 18% 13%;
+    --popover-foreground: 35 30% 92%;
+
+    /* 温暖的珊瑚橙 */
+    --primary: 16 75% 55%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 25 15% 18%;
+    --secondary-foreground: 35 25% 85%;
+
+    --muted: 25 12% 20%;
+    --muted-foreground: 30 15% 55%;
+
+    --accent: 25 25% 20%;
+    --accent-foreground: 35 30% 90%;
+
+    --destructive: 0 60% 45%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 25 12% 22%;
+    --input: 25 12% 22%;
+    --ring: 16 75% 55%;
+
+    --sidebar-background: 25 18% 11%;
+    --sidebar-foreground: 35 25% 88%;
+    --sidebar-primary: 16 75% 55%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 25 15% 18%;
+    --sidebar-accent-foreground: 35 25% 88%;
+    --sidebar-border: 25 12% 20%;
+    --sidebar-ring: 16 75% 55%;
+
+    --success: 145 50% 40%;
+    --success-foreground: 0 0% 100%;
+    --warning: 38 80% 50%;
+    --warning-foreground: 0 0% 100%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+}
+
+@layer utilities {
+  /* 温暖的渐变背景 */
+  .warm-gradient {
+    background: linear-gradient(
+      135deg,
+      hsl(35 40% 98%) 0%,
+      hsl(25 30% 95%) 50%,
+      hsl(16 40% 95%) 100%
+    );
+  }
+
+  .dark .warm-gradient {
+    background: linear-gradient(
+      135deg,
+      hsl(25 20% 10%) 0%,
+      hsl(25 18% 12%) 50%,
+      hsl(16 15% 12%) 100%
+    );
+  }
+
+  /* 柔和的悬浮效果 */
+  .soft-shadow {
+    box-shadow: 
+      0 4px 6px -1px hsl(25 30% 50% / 0.08),
+      0 2px 4px -2px hsl(25 30% 50% / 0.06);
+  }
+
+  .soft-shadow-lg {
+    box-shadow: 
+      0 10px 15px -3px hsl(25 30% 50% / 0.1),
+      0 4px 6px -4px hsl(25 30% 50% / 0.08);
+  }
+}
+
+/* 自定义动画 */
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes glow {
+  0%, 100% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@layer utilities {
+  .animate-float {
+    animation: float 3s ease-in-out infinite;
+  }
+
+  .animate-glow {
+    animation: glow 2s ease-in-out infinite;
+  }
+}

@@ -1,0 +1,44 @@
+#!/bin/bash
+# MiniWin 启动器：确保 launchd 服务在跑，然后用 Chrome 独立窗口（app 模式）打开
+# 本文件由 scripts/install-macos.sh 根据 config.env 生成，__XXX__ 占位符会被替换
+PORT="__PORT__"
+LABEL="__LABEL__"
+PROFILE="__PROFILE__"
+
+# 服务由 launchd 常驻，万一没起来就补一脚
+if ! nc -z 127.0.0.1 "$PORT" 2>/dev/null; then
+  launchctl kickstart "gui/$(id -u)/$LABEL" 2>/dev/null
+  for _ in 1 2 3 4 5 6 7 8 9 10; do nc -z 127.0.0.1 "$PORT" 2>/dev/null && break; sleep 0.3; done
+fi
+
+# 单实例：Chrome 里已经有 MiniWin 窗口就直接拉到前台，不再新开
+# （每点一次就多开一个窗口的话，多个窗口同时跑动画会把 GPU 顶满）
+found=$(osascript - "http://localhost:$PORT" <<'OSA' 2>/dev/null
+on run argv
+  set target to item 1 of argv
+  if application "Google Chrome" is running then
+    tell application "Google Chrome"
+      repeat with w in windows
+        -- 注意：repeat with t in tabs 里取不到 index，要按序号遍历
+        repeat with i from 1 to (count of tabs of w)
+          if URL of tab i of w starts with target then
+            -- 找到了就拉前台；拉前台失败也算找到，不能再新开
+            try
+              set active tab index of w to i
+              set index of w to 1
+              activate
+            end try
+            return "yes"
+          end if
+        end repeat
+      end repeat
+    end tell
+  end if
+  return "no"
+end run
+OSA
+)
+[ "$found" = "yes" ] && exit 0
+
+# 钉死在指定的 Chrome profile：浏览器缓存在 profile 里，换 profile 会重新从服务拉数据
+exec open -na "Google Chrome" --args --profile-directory="$PROFILE" --app="http://localhost:$PORT"
